@@ -21,7 +21,6 @@ import AgentAccountPoolCard from '@/business/client/accountPool/AgentAccountPool
 import HeteroDeviceAccountField from '@/business/client/heteroQuota/HeteroDeviceAccountField';
 import AgentEnvironmentPanel from '@/features/HeterogeneousAgent/ExecutionEnvironment/AgentEnvironmentPanel';
 import { ApiAuthLocalOnlyNotice } from '@/features/HeterogeneousAgent/ExecutionEnvironment/ApiAuthLocalOnlyNotice';
-import { DeviceCliStatusCard } from '@/features/HeterogeneousAgent/ExecutionEnvironment/DeviceCliStatusCard';
 import { resolvePanelSelection } from '@/features/HeterogeneousAgent/ExecutionEnvironment/executionScope';
 import ExecutionScopeBar from '@/features/HeterogeneousAgent/ExecutionEnvironment/ExecutionScopeBar';
 import { getTargetHint } from '@/features/HeterogeneousAgent/ExecutionEnvironment/heteroTargetSelection';
@@ -54,10 +53,6 @@ const EnvironmentEditor = memo(() => {
   // the quota section has nothing to show for it. A pool-bound agent keeps the
   // section, so the binding can still be undone from here.
   const targetDevice = useDeviceStore(deviceSelectors.getDeviceById(executionTarget.deviceId));
-  const onCodingPlan =
-    !!targetDevice &&
-    isCodingPlanDevice(targetDevice) &&
-    !executionTarget.agencyConfig?.accountPoolId;
   const scopeView = useExecutionScope(agentId);
   const isPrivateWorkspaceAgent = useAgentStore(
     (s) => !!s.agentMap[agentId]?.workspaceId && s.agentMap[agentId]?.visibility === 'private',
@@ -68,6 +63,11 @@ const EnvironmentEditor = memo(() => {
     panelSelection.target === 'device'
       ? devices?.find((d) => d.deviceId === panelSelection.deviceId)
       : undefined;
+  const effectiveDevice = panelDevice ?? targetDevice;
+  const onCodingPlan =
+    !!effectiveDevice &&
+    isCodingPlanDevice(effectiveDevice) &&
+    !executionTarget.agencyConfig?.accountPoolId;
   const panelDeviceIsCallerOnly =
     panelDevice?.scope === 'personal' || panelDevice?.visibility === 'private';
   const showsDeviceAccount =
@@ -184,7 +184,9 @@ const EnvironmentEditor = memo(() => {
         );
       }
       case 'device': {
-        return <DeviceCliStatusCard deviceId={panel.deviceId} provider={heterogeneousProvider} />;
+        // CLI abnormal states are surfaced inline inside the unified Current Device card;
+        // healthy CLI status and version are intentionally omitted from the main view.
+        return null;
       }
       case 'local':
       case 'runtime': {
@@ -298,12 +300,16 @@ const EnvironmentEditor = memo(() => {
           <>
             <AgentEnvironmentPanel
               agentId={agentId}
+              canEdit={canEdit}
               deviceId={panelSelection.deviceId}
               executionScope={scopeView.scope}
+              hasAccountPool={Boolean(executionTarget.agencyConfig?.accountPoolId)}
               isPending={executionTarget.isPending}
               isSelectable={panelSelection.isSelectable}
+              provider={heterogeneousProvider}
               providerType={heterogeneousProvider.type}
               target={panelSelection.target}
+              onEnvChange={updateHeterogeneousEnv}
             />
             {showsDeviceAccount && panelDevice && (
               <HeteroDeviceAccountField
